@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trip Expense Logger</title>
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <script>
+    // Register SW early
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+  <header class="p-4 md:p-6 sticky top-0 bg-slate-900/80 backdrop-blur border-b border-slate-800">
+    <h1 class="text-2xl font-bold">ตารางบันทึกค่าใช้จ่าย · Trip Expense Logger</h1>
+    <p class="text-sm text-slate-400">PWA — ใช้ได้ออฟไลน์ กดเพิ่มที่หน้าจอ iPhone/Android ได้</p>
+  </header>
+
+  <main class="p-4 md:p-6 grid gap-6">
+    <!-- Config Panel -->
+    <section class="p-4 rounded-2xl bg-slate-800 border border-slate-700">
+      <h2 class="font-semibold mb-2">ตั้งค่าเชื่อมต่อ (ถ้ามี Google Apps Script)</h2>
+      <div class="grid md:grid-cols-3 gap-3">
+        <label class="grid gap-1">
+          <span class="text-sm text-slate-300">API URL (web app)</span>
+          <input id="apiUrl" class="px-3 py-2 rounded bg-slate-900 border border-slate-700" placeholder="https://script.googleusercontent.com/...">
+        </label>
+        <label class="grid gap-1">
+          <span class="text-sm text-slate-300">TOKEN (ถ้าตั้งไว้)</span>
+          <input id="apiToken" class="px-3 py-2 rounded bg-slate-900 border border-slate-700" placeholder="optional">
+        </label>
+        <div class="flex items-end gap-2">
+          <button id="saveCfg" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500">บันทึกตั้งค่า</button>
+          <span id="cfgStatus" class="text-xs text-slate-400"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Form -->
+    <section class="p-4 rounded-2xl bg-slate-800 border border-slate-700">
+      <h2 class="font-semibold mb-2">เพิ่มรายการ</h2>
+      <form id="expenseForm" class="grid md:grid-cols-4 gap-3">
+        <label class="grid gap-1">
+          <span class="text-sm">หมวดหมู่</span>
+          <select id="category" class="px-3 py-2 rounded bg-slate-900 border border-slate-700" required>
+            <option value="การเดินทาง">การเดินทาง</option>
+            <option value="ที่พัก">ที่พัก</option>
+            <option value="อาหาร">อาหาร</option>
+            <option value="ความบันเทิงและกิจกรรม">ความบันเทิงและกิจกรรม</option>
+            <option value="ค่าใช้จ่ายเบ็ดเตล็ด">ค่าใช้จ่ายเบ็ดเตล็ด</option>
+          </select>
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">คำอธิบาย</span>
+          <input id="desc" class="px-3 py-2 rounded bg-slate-900 border border-slate-700" placeholder="เช่น บัตร Travel Pass, โรงแรม, ร้านอาหาร" required>
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">สกุลเงิน</span>
+          <select id="currency" class="px-3 py-2 rounded bg-slate-900 border border-slate-700">
+            <option value="kr">NOK (kr)</option>
+            <option value="€">EUR (€)</option>
+            <option value="$">USD ($)</option>
+            <option value="£">GBP (£)</option>
+          </select>
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">จำนวนเงิน</span>
+          <input id="amount" type="number" step="0.01" min="0" class="px-3 py-2 rounded bg-slate-900 border border-slate-700" required>
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">จำนวนคน (หาร/คน)</span>
+          <input id="people" type="number" step="1" min="1" value="2" class="px-3 py-2 rounded bg-slate-900 border border-slate-700">
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">อัตราแลกเปลี่ยน (เลือกเอง)</span>
+          <input id="fx" type="number" step="0.0001" min="0" class="px-3 py-2 rounded bg-slate-900 border border-slate-700" placeholder="เช่น NOK/EUR">
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">วันที่</span>
+          <input id="date" type="date" class="px-3 py-2 rounded bg-slate-900 border border-slate-700">
+        </label>
+
+        <label class="grid gap-1">
+          <span class="text-sm">จ่ายแล้ว</span>
+          <select id="paid" class="px-3 py-2 rounded bg-slate-900 border border-slate-700">
+            <option value="false">ยัง</option>
+            <option value="true">จ่ายแล้ว</option>
+          </select>
+        </label>
+
+        <div class="md:col-span-4 flex gap-2">
+          <button class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500" type="submit">เพิ่ม</button>
+          <button id="exportBtn" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600" type="button">ส่งออก CSV</button>
+          <button id="syncBtn" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600" type="button">ซิงค์ไป Google Sheet</button>
+          <span id="status" class="text-sm text-slate-400"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- List -->
+    <section class="p-4 rounded-2xl bg-slate-800 border border-slate-700">
+      <h2 class="font-semibold mb-2">รายการทั้งหมด</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" id="table">
+          <thead class="text-left text-slate-300">
+            <tr>
+              <th class="p-2">หมวดหมู่</th>
+              <th class="p-2">คำอธิบาย</th>
+              <th class="p-2">สกุล</th>
+              <th class="p-2">จำนวนเงิน</th>
+              <th class="p-2">หาร/คน</th>
+              <th class="p-2">จ่ายแล้ว</th>
+              <th class="p-2">วันที่</th>
+              <th class="p-2">สถานะ</th>
+              <th class="p-2"></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="p-6 text-center text-xs text-slate-500">v1 · ออฟไลน์ได้ · เก็บในเครื่อง · ซิงค์เมื่อออนไลน์</footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
